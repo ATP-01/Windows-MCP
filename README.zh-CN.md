@@ -1,6 +1,8 @@
 <div align="center">
   <h1>🪟 Windows-MCP</h1>
 
+  在这个分支中，点击 <strong>Allow now（现在允许）</strong> 后，移动鼠标不会打断自动化。单按一次 <kbd>Esc</kbd>，即可立即接管键盘和鼠标。
+
   <p>
     <a href="README.md">English</a> | 简体中文 | <a href="README.zh-TW.md">繁體中文</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.es.md">Español</a> | <a href="README.pt-BR.md">Português (Brasil)</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ru.md">Русский</a>
   </p>

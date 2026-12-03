@@ -1,6 +1,8 @@
 <div align="center">
   <h1>🪟 Windows-MCP</h1>
 
+  在這個分支中，點選 <strong>Allow now（現在允許）</strong> 後，移動滑鼠不會中斷自動化。按一下 <kbd>Esc</kbd>，即可立即接管鍵盤與滑鼠。
+
   <p>
     <a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a> | 繁體中文 | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.es.md">Español</a> | <a href="README.pt-BR.md">Português (Brasil)</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ru.md">Русский</a>
   </p>
