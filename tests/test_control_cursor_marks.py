@@ -1,4 +1,4 @@
-"""AI label on the cursor glow and the ripple that marks each AI click."""
+"""Cursor glow and the ripple that marks each AI click."""
 
 import time
 
@@ -12,12 +12,11 @@ def _alpha(bgra: bytes, width: int, x: int, y: int) -> int:
     return bgra[(y * width + x) * 4 + 3]
 
 
-def test_cursor_label_sits_above_right_of_the_hotspot():
-    size = control_overlay_art._CURSOR_SIZE
+def test_cursor_glow_is_visible_and_symmetric_around_the_hotspot():
     glow = control_overlay_art._cursor_bitmap((45, 145, 255))
-    half = size // 2
-    assert _alpha(glow, size, half + 14, half - 12) == 255  # Opaque label.
-    assert _alpha(glow, size, half - 14, half + 14) < 255  # Arrow side keeps the soft glow.
+    alpha = glow[3::4]
+    assert max(alpha) > 0
+    assert alpha == alpha[::-1]  # A label beside the cursor breaks rotational symmetry.
 
 
 def test_ripple_grows_and_fades():

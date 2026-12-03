@@ -23,8 +23,8 @@ def _alpha_at(bgra: bytes, width: int, x: int, y: int) -> int:
 
 def test_notice_uses_clear_english_and_transparent_corners():
     assert control_overlay_art._notice_text() == {
-        "title": "AI is controlling this computer",
-        "hint": "Press Esc to take over",
+        "title": "Codex is using your computer",
+        "hint": "Esc to cancel",
         "shortcut": "Esc",
     }
     notice = control_overlay_art._notice_bitmap(1920)
@@ -90,7 +90,7 @@ def test_a_hint_without_the_shortcut_falls_back_alone(monkeypatch):
     text = control_overlay_art._notice_text()
 
     assert text["title"] == "AI 正在控制这台电脑"
-    assert text["hint"] == "Press Esc to take over"
+    assert text["hint"] == "Esc to cancel"
 
 
 def test_english_text_keeps_the_narrow_font(monkeypatch):

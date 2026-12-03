@@ -11,7 +11,6 @@ from windows_mcp.desktop.overlay_bitmap import premultiplied_bgra
 
 _BORDER = 56
 _CURSOR_SIZE = 88
-_CURSOR_LABEL = "AI"
 _RIPPLE_SIZE = 96
 _RIPPLE_FRAMES = 9
 _FONT_DIR = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
@@ -19,9 +18,9 @@ _NOTICE_GLOW_PAD = 32
 _BREATH_PERIOD_SECONDS = 3.0
 _BREATH_MIN_ALPHA = 140
 _NOTICE_DEFAULTS = {
-    "title": "AI is controlling this computer",
+    "title": "Codex is using your computer",
     "shortcut": "Esc",
-    "hint": "Press {shortcut} to take over",
+    "hint": "{shortcut} to cancel",
 }
 # A font without the notice's letters renders empty boxes, so a translated
 # notice asks for a family that has them and only then falls back to Segoe UI.
@@ -86,29 +85,7 @@ def _cursor_bitmap(color: tuple[int, int, int]) -> bytes:
             pixels.append((*color, alpha))
     image = Image.new("RGBA", (_CURSOR_SIZE, _CURSOR_SIZE))
     image.putdata(pixels)
-    _draw_cursor_label(image, color)
     return premultiplied_bgra(image, 1.0)
-
-
-def _draw_cursor_label(image: Image.Image, color: tuple[int, int, int]) -> None:
-    """Tag the glow above and right of the hotspot, clear of the arrow body."""
-    try:
-        font = ImageFont.truetype(str(_FONT_DIR / "seguisb.ttf"), 13)
-    except OSError:
-        font = ImageFont.load_default()
-    draw = ImageDraw.Draw(image)
-    box = draw.textbbox((0, 0), _CURSOR_LABEL, font=font)
-    width, height = box[2] - box[0] + 12, box[3] - box[1] + 8
-    left, bottom = _CURSOR_SIZE // 2 + 8, _CURSOR_SIZE // 2 - 8
-    draw.rounded_rectangle(
-        (left, bottom - height, left + width, bottom), radius=height // 2, fill=(*color, 255)
-    )
-    draw.text(
-        (left + 6 - box[0], bottom - height + 4 - box[1]),
-        _CURSOR_LABEL,
-        font=font,
-        fill=(255, 255, 255, 255),
-    )
 
 
 def _ripple_frames(color: tuple[int, int, int]) -> list[bytes]:

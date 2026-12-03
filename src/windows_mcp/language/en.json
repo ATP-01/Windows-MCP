@@ -6,8 +6,8 @@
         "*"
       ],
       "gui": {
-        "title": "AI is controlling this computer",
-        "hint": "Press {shortcut} to take over",
+        "title": "Codex is using your computer",
+        "hint": "{shortcut} to cancel",
         "consent_title": "AI is about to take control of this computer",
         "consent_note": "If you keep using the computer without answering, you stay in control.",
         "consent_countdown": "Starting in {seconds} s",
