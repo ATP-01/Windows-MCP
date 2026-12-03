@@ -70,6 +70,8 @@ class ControlCoordinator:
         self._lock = threading.Lock()
         # Granted by the consent prompt; revoked whenever the person takes the desktop.
         self._consented = False
+        self._explicit_consent = False
+        self._allow_pending = False  # From the Allow click until the first lease starts.
         # Refused, ignored while working, or took the desktop back: do not ask again until idle.
         self._declined = False
         self._consent_started = 0.0
@@ -260,8 +262,10 @@ class ControlCoordinator:
         previous, self._state = self._state, state
         if state != "ai":
             self.input_ledger.block_new()
+        self._allow_pending = False
         if state in ("user", "unavailable"):
             self._consented = False
+            self._explicit_consent = False
         if state == "ready":
             self._declined = False
         elif state == "user" and previous == "ai":
@@ -313,6 +317,10 @@ class ControlCoordinator:
         # Otherwise AI control ends on release(), a user takeover, or shutdown.
         return False
 
+    def ignores_mouse_motion(self) -> bool:
+        """An explicit Allow hands pointer motion to AI through the current lease."""
+        return self._explicit_consent and (self._state == "ai" or self._allow_pending)
+
     def would_ask(self) -> bool:
         """Whether a call while the person uses the desktop should ask instead of failing."""
         return self.consent_countdown_seconds > 0 and not self._declined
@@ -355,6 +363,8 @@ class ControlCoordinator:
                 self._last_user = now
                 changed = self._set_locked("user")
             self._consented = granted
+            self._explicit_consent = answer == "allow"
+            self._allow_pending = self._explicit_consent
             self._declined = touched and not granted
             result = self._snapshot_locked(now)
         if changed:
@@ -663,6 +673,11 @@ class ControlCoordinator:
             else:
                 changed = self._tick_locked(now)
                 kind = event[0]
+                # A motion report queued before Allow may arrive after the lease starts.
+                if self.ignores_mouse_motion() and (
+                    kind == "raw" or (kind == "point" and event[3] == 0x0200)
+                ):
+                    return
                 # Queued events carry no stamp; if the newest input predates the
                 # consent floor, so does every event still waiting in the queue.
                 user_input = (
@@ -679,6 +694,7 @@ class ControlCoordinator:
                     self._last_user = now
                     changed = self._set_locked("user") or changed
                     self._fast_takeover = False
+                    self._declined = True
                 elif user_input and self._state in ("ready", "user"):
                     self._last_user = now
                     changed = self._set_locked("user") or changed

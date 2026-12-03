@@ -163,7 +163,6 @@ _wts.WTSQuerySessionInformationW.argtypes = [
 _wts.WTSQuerySessionInformationW.restype = wintypes.BOOL
 _wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
 
-_CHORD = {0x10, 0x11, 0x12, 0x08}
 
 # The hook pump must block instead of polling: low-level hooks are delivered on
 # the thread that installed them, so every millisecond spent idling there is

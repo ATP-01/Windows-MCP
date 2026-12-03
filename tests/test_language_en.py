@@ -58,7 +58,6 @@ def test_en_json_matches_the_on_screen_prompts() -> None:
     notice = control_overlay_art._NOTICE_DEFAULTS
 
     assert prompts["title"] == notice["title"]
-    assert prompts["mouse_hint"] == notice["mouse_hint"]
     # The notice holds the shortcut in a placeholder the code fills in.
     assert prompts["hint"].replace("{shortcut}", notice["shortcut"]) == notice["hint"].replace(
         "{shortcut}", notice["shortcut"]

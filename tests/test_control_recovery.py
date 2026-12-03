@@ -373,7 +373,7 @@ def test_shortcut_hook_sequences_with_missing_releases(case, monkeypatch, keys, 
     owner.end_call(token)
 
 
-def test_takeover_chord_after_an_ai_call_does_not_latch(case, monkeypatch):
+def test_escape_after_an_ai_call_does_not_latch(case, monkeypatch):
     owner, _, clock = case
     owner._pressed.clear()
     owner._state = "ready"
@@ -381,20 +381,13 @@ def test_takeover_chord_after_an_ai_call_does_not_latch(case, monkeypatch):
     owner.end_call(token)
     owner._deadline = clock[0] + 1  # Simulate a healthy watchdog heartbeat.
     monkeypatch.setattr(control._user32, "CallNextHookEx", lambda *args: 0)
-    keys = (0xA2, 0xA4, 0xA0, 0x08)
-
-    def key(vk, down):
-        event = control._KeyHookData()
-        event.vkCode = vk
-        owner._physical_key(0, 0x100 if down else 0x101, ctypes.addressof(event))
-
-    for vk in keys:
-        key(vk, True)
+    event = control._KeyHookData()
+    event.vkCode = 0x1B
+    owner._physical_key(0, 0x100, ctypes.addressof(event))
     assert owner._fast_takeover
     while not owner._events.empty():
         owner._handle(owner._events.get_nowait())
-    for vk in reversed(keys):
-        key(vk, False)
+    owner._physical_key(0, 0x101, ctypes.addressof(event))
     while not owner._events.empty():
         owner._handle(owner._events.get_nowait())
     assert not owner._pressed and not owner._quarantine

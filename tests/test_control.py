@@ -284,9 +284,9 @@ def test_small_movement_preserves_current_call(monkeypatch):
 
 
 @pytest.mark.parametrize("press_order", [(0x11, 0x12, 0x10, 0x08), (0x10, 0x12, 0x11, 0x08)])
-def test_hotkey_fast_path_releases_before_coordinator_and_quarantines_up(monkeypatch, press_order):
+def test_legacy_takeover_chord_keeps_ai_control(monkeypatch, press_order):
     owner = ready_controller()
-    owner.begin_call("Type")
+    token = owner.begin_call("Type")
     owner._deadline = control.time.monotonic() + 1
     monkeypatch.setattr(control._user32, "CallNextHookEx", lambda *args: 7)
 
@@ -297,15 +297,14 @@ def test_hotkey_fast_path_releases_before_coordinator_and_quarantines_up(monkeyp
 
     for vk in press_order:
         assert send(vk, 0x100) == 1
-    assert not owner._suppress
-    assert owner._fast_takeover
-    assert send(0x08, 0x100) == 1  # Repeated Backspace is still swallowed.
+    assert send(0x08, 0x100) == 1
     for vk in (0x08, 0x10, 0x12, 0x11):
         assert send(vk, 0x101) == 1
     assert not owner._quarantine
-    owner._handle(("hotkey",))
-    assert owner.status()["state"] == "user"
-    assert send(0x41, 0x100) == 7
+    while not owner._events.empty():
+        owner._handle(owner._events.get_nowait())
+    owner.checkpoint(token)
+    assert owner.status()["state"] == "ai"
 
 
 def test_backspace_repeat_after_modifiers_does_not_trigger_hotkey(monkeypatch):

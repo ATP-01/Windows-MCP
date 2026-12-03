@@ -711,9 +711,9 @@ setting is unchanged. When control is enabled, the idle timer restarts with phys
 input, so shortening it does not allow gated calls while you keep using the computer.
 
 Before AI starts a new control period, the screen edges turn amber and a dialog
-counts down from `consent_countdown_seconds`. **Allow now** starts control at once,
-and input in the first second after it (your hand leaving the mouse) does not take the
-desktop back; the takeover hotkey still does. **Deny** (or closing the dialog) rejects the call with `CONTROL_DENIED`, and an
+counts down from `consent_countdown_seconds`. Click **Allow now** to start control at once.
+You can move the mouse throughout the session. Press `Esc` once to take back the keyboard
+and mouse immediately. **Deny** (or closing the dialog) rejects the call with `CONTROL_DENIED`, and an
 unanswered countdown starts control, so unattended runs keep working. If you use the
 mouse or keyboard during the countdown without answering, you stay in control and the
 call returns `USER_CONTROL`. Consent lasts until you take the desktop back; later AI
@@ -723,15 +723,15 @@ while working, or take the desktop back from AI, calls return `USER_CONTROL` wit
 asking until you have been idle for `idle_timeout_seconds`. Set
 `consent_countdown_seconds = 0` (0–60) to start control without asking.
 
-During AI control, small mouse movements remain blocked without pausing the current
-tool. Mouse takeover adds up the length of each relative raw-input movement,
+When control starts after an unattended countdown or with the prompt disabled,
+mouse movement can also return control to you. Windows-MCP adds up the length of each relative raw-input movement,
 including back-and-forth movement, until it reaches 500 device units by default.
 A gap of 0.5 seconds without movement starts a new segment; switching devices or
 starting a new control period also clears the total. Set `control.mouse_takeover_units`
 in TOML to change the threshold (40–2000), then restart the server. These are device
 units, not screen pixels. Devices that do not provide identifiable relative raw
 input, including some touchpads and remote-input devices, must use
-`Ctrl+Alt+Shift+Backspace` to take over. The legacy `mouse_takeover_pixels` setting
+`Esc` to take over. The legacy `mouse_takeover_pixels` setting
 is still accepted for compatibility but no longer affects takeover.
 
 ### Desktop gate policies
@@ -947,7 +947,7 @@ MCP Client can access the following tools to interact with Windows:
 - `Shortcut`: Press keyboard shortcuts (`Ctrl+c`, `Alt+Tab`, etc).
 - `Wait`: Pause for a non-negative duration in seconds, including fractional seconds.
 - `WaitFor`: Wait until text, an active window, an element, or a focused element appears by polling UI state inside one tool call.
-- `ControlStatus`: Read the desktop control owner and remaining user-idle wait; `release=true` ends AI control. It stays available when user takeover blocks new tool calls. AI control has no time limit: once a gated call takes the desktop, it stays with AI between calls until the agent releases it, the user takes over, or the server stops. `idle_timeout_seconds` is a different setting: after the user takes the desktop back, AI may take it again only once the user has been idle that long, and `wait_seconds` is the time left. The control settings are read when the server starts and cannot be changed at runtime; set them as described in [Desktop control](#desktop-control), then restart the server. During AI control, a visible edge and a cursor glow tagged `AI` indicate ownership, and each AI click shows a brief expanding ring at the click point; moving the physical mouse substantially or pressing `Ctrl+Alt+Shift+Backspace` returns control to the user until `idle_timeout_seconds` (10 by default) of inactivity. During screenshot capture, the indicator is temporarily hidden and physical input is released; any physical input during this interval preempts AI control, although `ControlStatus` can briefly still report `ai` until that event is processed. Stepwise desktop input stops at its next checkpoint, but an already-running external command (for example `PowerShell` or an `App` launch) may continue after takeover; this control gate does not cancel processes or undo completed side effects. On a detected hook fault, injected keys and mouse buttons are released asynchronously, so physical input can briefly overlap a still-held AI key or button. Windows may also silently remove a low-level hook without notifying this process; periodic hook replacement reduces but does not eliminate that undetected window. User takeover is therefore best-effort, not a security boundary or a guarantee of exclusive control.
+- `ControlStatus`: Read the desktop control owner and remaining user-idle wait; `release=true` ends AI control. It stays available when user takeover blocks new tool calls. AI control has no time limit: once a gated call takes the desktop, it stays with AI between calls until the agent releases it, the user takes over, or the server stops. `idle_timeout_seconds` is a different setting: after the user takes the desktop back, AI may take it again only once the user has been idle that long, and `wait_seconds` is the time left. The control settings are read when the server starts and cannot be changed at runtime; set them as described in [Desktop control](#desktop-control), then restart the server. During AI control, a visible edge and a cursor glow tagged `AI` indicate ownership, and each AI click shows a brief expanding ring at the click point; pressing `Esc` returns control to the user until `idle_timeout_seconds` (10 by default) of inactivity. During screenshot capture, the indicator is temporarily hidden and physical input is released; physical input during this interval preempts AI control, except for mouse motion after **Allow now**, although `ControlStatus` can briefly still report `ai` until that event is processed. Stepwise desktop input stops at its next checkpoint, but an already-running external command (for example `PowerShell` or an `App` launch) may continue after takeover; this control gate does not cancel processes or undo completed side effects. On a detected hook fault, injected keys and mouse buttons are released asynchronously, so physical input can briefly overlap a still-held AI key or button. Windows may also silently remove a low-level hook without notifying this process; periodic hook replacement reduces but does not eliminate that undetected window. User takeover is therefore best-effort, not a security boundary or a guarantee of exclusive control.
   Sessionless MCP 2026-07-28 clients cannot receive unsolicited control-state logs; they should query `ControlStatus` when they need the current owner.
 - `DisplayInventory`: Read display layout, work areas, effective DPI, and scale metadata.
 - `Screenshot`: Fast screenshot-first desktop capture with cursor position, active/open windows, and an image. Skips UI tree extraction for speed and should be the default first call when you mainly need visual context. Supports `display=[0]` or `display=[0,1]` using zero-based active Windows display indices, and `region=[left, top, right, bottom]` (virtual-desktop pixel coordinates) to capture just that rectangle instead of the whole screen — cheaper on tokens when you already know which area matters. `region` takes precedence over `display` when both are given; an invalid or out-of-bounds region raises an error. After capture, a brief orange-red glowing border is drawn inside the captured area as a visual confirmation (set `WINDOWS_MCP_DISABLE_FLASH=1` to disable).

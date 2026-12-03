@@ -20,9 +20,8 @@ _BREATH_PERIOD_SECONDS = 3.0
 _BREATH_MIN_ALPHA = 140
 _NOTICE_DEFAULTS = {
     "title": "AI is controlling this computer",
-    "shortcut": "Ctrl + Alt + Shift + Backspace",
-    "mouse_hint": "Move the mouse a significant distance",
-    "hint": "or press {shortcut} to take over",
+    "shortcut": "Esc",
+    "hint": "Press {shortcut} to take over",
 }
 # A font without the notice's letters renders empty boxes, so a translated
 # notice asks for a family that has them and only then falls back to Segoe UI.
@@ -196,10 +195,10 @@ def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _notice_bitmap(screen_width: int) -> tuple[int, int, bytes] | None:
-    """Render both takeover methods below the ownership title."""
+    """Render the Escape shortcut below the ownership title."""
     text = _notice_text()
     tag = text_language.gui_tag()
-    title_text, mouse_text = text["title"], text["mouse_hint"]
+    title_text = text["title"]
     hint_text, shortcut = text["hint"], text["shortcut"]
     available_width = screen_width - 32
     if available_width < 200:
@@ -211,8 +210,6 @@ def _notice_bitmap(screen_width: int) -> tuple[int, int, bytes] | None:
         measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
         title_box = measure.textbbox((0, 0), title_text, font=title_font)
         hint_box = measure.textbbox((0, 0), hint_text, font=hint_font)
-        mouse_box = measure.textbbox((0, 0), mouse_text, font=hint_font)
-        mouse_width, mouse_height = mouse_box[2] - mouse_box[0], mouse_box[3] - mouse_box[1]
         hint_prefix, _, hint_suffix = hint_text.partition(shortcut)
         prefix_width = math.ceil(measure.textlength(hint_prefix, font=hint_font))
         shortcut_width = math.ceil(measure.textlength(shortcut, font=hint_font))
@@ -222,25 +219,19 @@ def _notice_bitmap(screen_width: int) -> tuple[int, int, bytes] | None:
             prefix_width + shortcut_width + suffix_width + 16,
             hint_box[3] - hint_box[1],
         )
-        width = max(title_width, hint_width, mouse_width) + 2 * horizontal_padding
+        width = max(title_width, hint_width) + 2 * horizontal_padding
         if width <= available_width:
             break
     else:
         return None
 
-    height = title_height + mouse_height + hint_height + 54
+    height = title_height + hint_height + 46
     image = Image.new("RGBA", (width, height), (8, 42, 88, 0))
     # Fade every edge from transparent to 80%; the rounded mask softens the corners too.
     image.putalpha(_notice_panel_mask(width, height).point(lambda alpha: round(alpha * 0.8)))
     draw = ImageDraw.Draw(image)
     title_y = 18 - title_box[1]
-    hint_y = 36 + title_height + mouse_height - hint_box[1]
-    draw.text(
-        ((width - mouse_width) // 2 - mouse_box[0], 28 + title_height - mouse_box[1]),
-        mouse_text,
-        font=hint_font,
-        fill=(225, 240, 255, 255),
-    )
+    hint_y = 28 + title_height - hint_box[1]
     draw.text(
         ((width - title_width) // 2 - title_box[0], title_y),
         title_text,
@@ -253,9 +244,9 @@ def _notice_bitmap(screen_width: int) -> tuple[int, int, bytes] | None:
     draw.rounded_rectangle(
         (
             badge_left,
-            32 + title_height + mouse_height,
+            24 + title_height,
             badge_left + shortcut_width + 15,
-            39 + title_height + mouse_height + hint_height,
+            31 + title_height + hint_height,
         ),
         radius=6,
         fill=(0, 0, 0, 255),

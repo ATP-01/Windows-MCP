@@ -7,8 +7,7 @@
       ],
       "gui": {
         "title": "AI is controlling this computer",
-        "mouse_hint": "Move the mouse a significant distance",
-        "hint": "or press {shortcut} to take over",
+        "hint": "Press {shortcut} to take over",
         "consent_title": "AI is about to take control of this computer",
         "consent_note": "If you keep using the computer without answering, you stay in control.",
         "consent_countdown": "Starting in {seconds} s",

@@ -5,10 +5,8 @@ import time
 from typing import Any
 
 from windows_mcp.desktop.control_win32 import (
-    _CHORD,
     _KeyHookData,
     _MouseHookData,
-    _key,
     _mouse_button,
     _read_raw_mouse,
     _user32,
@@ -46,6 +44,8 @@ def physical_mouse(owner: Any, code: int, wparam: int, lparam: int) -> int:
         # displacement counts. Motion is still swallowed, but does not interrupt
         # AI until the raw accumulator confirms a deliberate takeover.
         active = button is not None or point != owner._last_point
+        if wparam == 0x0200 and owner.ignores_mouse_motion():  # WM_MOUSEMOVE
+            active = False
         owner._last_point = point
         if active:
             owner._last_physical_event = time.monotonic()
@@ -73,7 +73,7 @@ def physical_mouse(owner: Any, code: int, wparam: int, lparam: int) -> int:
 
 
 def physical_key(owner: Any, code: int, wparam: int, lparam: int) -> int:
-    """Track each physical key independently and honor the takeover chord."""
+    """Track physical keys and hand control back on a single Escape press."""
     if code < 0:
         return _user32.CallNextHookEx(owner._key_hook, code, wparam, lparam)
     vk = None
@@ -101,17 +101,17 @@ def physical_key(owner: Any, code: int, wparam: int, lparam: int) -> int:
         if vk in owner._quarantine:
             if not down:
                 owner._quarantine.discard(vk)
-                owner._queue(("key",))  # Idle starts after the last chord key is released.
+                owner._queue(("key",))  # Start the idle timer after Escape is released.
             return 1
         if (
             down
-            and vk == 0x08
+            and vk == 0x1B
             and not was_down
+            and len(owner._pressed) == 1
+            and (owner._state == "ai" or owner._allow_pending)
             and not owner._fast_takeover
-            and owner._suppress
-            and _CHORD.issubset({_key(held) for held in owner._pressed})
         ):
-            owner._quarantine.update(held for held in owner._pressed if _key(held) in _CHORD)
+            owner._quarantine.add(vk)
             owner._fast_takeover = True
             owner._suppress = False  # Release first, then tell the coordinator.
             owner.input_ledger.block_new()
@@ -136,6 +136,8 @@ def physical_key(owner: Any, code: int, wparam: int, lparam: int) -> int:
 
 def raw_input(owner: Any, lparam: int) -> None:
     """Queue relative mouse data from a device, independent of injected input."""
+    if owner.ignores_mouse_motion():
+        return  # Buttons still use the low-level mouse hook.
     raw = _read_raw_mouse(lparam)
     if raw is None:
         return  # Null devices can be touchpads; do not infer source.

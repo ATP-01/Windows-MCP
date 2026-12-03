@@ -24,14 +24,13 @@ def _alpha_at(bgra: bytes, width: int, x: int, y: int) -> int:
 def test_notice_uses_clear_english_and_transparent_corners():
     assert control_overlay_art._notice_text() == {
         "title": "AI is controlling this computer",
-        "mouse_hint": "Move the mouse a significant distance",
-        "hint": "or press Ctrl + Alt + Shift + Backspace to take over",
-        "shortcut": "Ctrl + Alt + Shift + Backspace",
+        "hint": "Press Esc to take over",
+        "shortcut": "Esc",
     }
     notice = control_overlay_art._notice_bitmap(1920)
     assert notice is not None
     width, height, bgra = notice
-    assert 540 <= width < 1920 and height < 160  # Both takeover methods remain visible.
+    assert 200 <= width < 1920 and height < 160
     assert len(bgra) == width * height * 4
     # A supersampled rounded mask gives each corner several partial-alpha pixels.
     for x_start in (0, width - 22):
@@ -64,7 +63,7 @@ def test_notice_uses_clear_english_and_transparent_corners():
 
 
 def test_notice_follows_the_language_setting(monkeypatch):
-    language_text = {"title": "AI 正在控制这台电脑", "hint": "或按 {shortcut} 接管"}
+    language_text = {"title": "AI 正在控制这台电脑", "hint": "按 {shortcut} 接管"}
     monkeypatch.setattr(
         "windows_mcp.language.gui_text", lambda tag: language_text if tag == "zh-CN" else {}
     )
@@ -74,14 +73,14 @@ def test_notice_follows_the_language_setting(monkeypatch):
 
     assert text["title"] == "AI 正在控制这台电脑"
     # The translated sentence keeps the system's shortcut verbatim inside it.
-    assert text["hint"] == "或按 Ctrl + Alt + Shift + Backspace 接管"
+    assert text["hint"] == "按 Esc 接管"
     # A translated notice still fits the same panel, with its own font family.
     translated = control_overlay_art._notice_bitmap(1920)
     assert translated is not None and translated[0] < 1920
 
 
 def test_a_hint_without_the_shortcut_falls_back_alone(monkeypatch):
-    # A translation that drops the placeholder keeps its title and mouse hint.
+    # A translation that drops the placeholder keeps its title.
     language_text = {"title": "AI 正在控制这台电脑", "hint": "或按快捷键接管"}
     monkeypatch.setattr(
         "windows_mcp.language.gui_text", lambda tag: language_text if tag == "zh-CN" else {}
@@ -91,7 +90,7 @@ def test_a_hint_without_the_shortcut_falls_back_alone(monkeypatch):
     text = control_overlay_art._notice_text()
 
     assert text["title"] == "AI 正在控制这台电脑"
-    assert text["hint"] == "or press Ctrl + Alt + Shift + Backspace to take over"
+    assert text["hint"] == "Press Esc to take over"
 
 
 def test_english_text_keeps_the_narrow_font(monkeypatch):

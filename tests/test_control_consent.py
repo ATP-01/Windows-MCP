@@ -1,11 +1,18 @@
 """Consent countdown before a new AI control period."""
 
+import ctypes
 import subprocess
 
 import pytest
 from fastmcp import Client, FastMCP
 
-from windows_mcp.desktop import control, control_consent, control_overlay, flash_overlay
+from windows_mcp.desktop import (
+    control,
+    control_consent,
+    control_hooks,
+    control_overlay,
+    flash_overlay,
+)
 from windows_mcp.desktop.control import ControlBlocked
 from windows_mcp.tools.control_notifications import ControlNotifier, ControlToolGate
 
@@ -46,13 +53,61 @@ def test_input_within_the_grace_after_allow_is_not_a_takeover():
     assert owner.status()["state"] == "ai"
 
 
-def test_input_after_the_grace_is_still_user_activity(monkeypatch):
+def test_button_after_the_grace_is_still_user_activity(monkeypatch):
     monkeypatch.setattr(control, "_CONSENT_GRACE_SECONDS", 0.0)
     owner = _ready_owner()
     assert owner.open_consent()
     owner.close_consent("allow")
-    _physical_input(owner)
+    owner._last_physical_event = control.time.monotonic()
+    owner._handle(("point", 1, 1, 0x201))  # WM_LBUTTONDOWN
     assert owner.status()["state"] == "user"
+
+
+@pytest.mark.parametrize(("answer", "expected"), [("allow", "ai"), ("timeout", "user")])
+def test_mouse_motion_above_threshold_after_consent(monkeypatch, answer, expected):
+    monkeypatch.setattr(control, "_CONSENT_GRACE_SECONDS", 0.0)
+    monkeypatch.setattr(control_hooks, "_read_raw_mouse", lambda _: (1, 3000, 0))
+    owner = _ready_owner()
+    assert owner.open_consent()
+    owner.close_consent(answer)
+    token = owner.begin_call("Move")
+    point = control._MouseHookData()
+    point.pt.x = 300
+    assert owner._physical_mouse(0, 0x200, ctypes.addressof(point)) == 1
+    owner._raw_input(0)
+    while not owner._events.empty():
+        owner._handle(owner._events.get_nowait())
+    assert owner.status()["state"] == expected
+    if answer == "allow":
+        owner.checkpoint(token)
+        assert owner._last_physical_event == 0.0
+
+
+@pytest.mark.parametrize("phase", ["before_first_call", "active", "during_capture"])
+def test_escape_returns_control_on_first_physical_keydown(monkeypatch, phase):
+    monkeypatch.setattr(control._user32, "CallNextHookEx", lambda *args: 7)
+    owner = _ready_owner()
+    assert owner.open_consent()
+    owner.close_consent("allow")
+    token = None if phase == "before_first_call" else owner.begin_call("Move")
+    if phase == "during_capture":
+        assert owner.pause_for_capture() == token
+
+    key = control._KeyHookData()
+    key.vkCode = 0x1B
+    key.flags = 0x10  # Automation-generated Escape still reaches the target.
+    assert owner._physical_key(0, 0x100, ctypes.addressof(key)) == 7
+    key.flags = 0
+    assert owner._physical_key(0, 0x100, ctypes.addressof(key)) == 1
+    assert owner.status()["state"] == "user" and not owner._suppress
+    if token is not None:
+        with pytest.raises(ControlBlocked, match="CONTROL_PREEMPTED"):
+            owner.checkpoint(token)
+    owner._handle(owner._events.get_nowait())
+    assert owner._physical_key(0, 0x100, ctypes.addressof(key)) == 1  # Held-key repeat.
+    assert owner._physical_key(0, 0x101, ctypes.addressof(key)) == 1
+    assert not owner.would_ask()
+    assert owner._physical_key(0, 0x100, ctypes.addressof(key)) == 7  # Next press is the user's.
 
 
 @pytest.mark.parametrize("answer", ["timeout", "deny", "error"])
